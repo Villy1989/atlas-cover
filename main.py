@@ -3,6 +3,11 @@ import os
 
 
 def solve(n, sets):
+    maximal = []
+    for candidate in sorted(set(sets), key=int.bit_count, reverse=True):
+        if candidate and not any(candidate & s == candidate for s in maximal):
+            maximal.append(candidate)
+    sets = maximal
     columns = [0] * n
     for j, mask in enumerate(sets):
         flag = 1 << j
@@ -26,6 +31,14 @@ def solve(n, sets):
             covers[choice.bit_length()-1] |= 1 << index
             col ^= choice
     maximum = max(map(int.bit_count, covers))
+    compatible = []
+    for col in essential:
+        neighbors = 0
+        while col:
+            pick = col & -col
+            neighbors |= covers[pick.bit_length()-1]
+            col ^= pick
+        compatible.append(neighbors)
     failed = {}
 
     def possible(todo, budget):
@@ -33,6 +46,14 @@ def solve(n, sets):
             return True
         if todo.bit_count() > maximum * budget or failed.get(todo, -1) >= budget:
             return False
+        cursor = todo
+        left = budget
+        while cursor:
+            cursor &= ~compatible[(cursor & -cursor).bit_length()-1]
+            left -= 1
+            if not left and cursor:
+                failed[todo] = budget
+                return False
         options = essential[(todo & -todo).bit_length()-1]
         tails = set()
         while options:
@@ -40,7 +61,8 @@ def solve(n, sets):
             tail = todo & ~covers[choice.bit_length()-1]
             if not tail:
                 return True
-            tails.add(tail)
+            if tail.bit_count() <= maximum * (budget-1):
+                tails.add(tail)
             options ^= choice
         if budget > 1:
             for tail in sorted(tails, key=int.bit_count):
